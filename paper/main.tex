@@ -1,0 +1,150 @@
+% LNCS format. On Overleaf: New Project -> Templates -> search "LNCS",
+% or upload this folder together with llncs.cls from Springer.
+\documentclass[runningheads]{llncs}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible}
+\newcommand{\G}{\mathbf{G}}
+\newcommand{\Since}{\mathbin{\mathbf{S}}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\usepackage{xcolor}
+
+\begin{document}
+\title{Shielded Training Against Reward Hacking in LLM Agent Environments}
+\author{Maria Showalter}
+\institute{Barnard College, Columbia University}
+\maketitle
+
+\begin{abstract}
+Reinforcement learning (RL) in simulated environments has become a central stage in training large language model (LLM) agents, but these environments are often exploitable: agents learn to ``reward hack'' by editing graders, reading reference answers, or skipping required steps. Existing defenses either patch individual loopholes or apply runtime guardrails only after training, leaving open what a model learns when cheating is blocked \emph{during} training. We adapt shielding, a formal-methods technique that blocks actions violating a temporal-logic safety specification while an agent learns, to LLM coding environments. Our shield decides on the basis of what an action actually does in the sandbox, observed through a runtime audit hook, rather than on the text of the action, so disguised hacks are caught. We express three integrity rules as past-time LTL safety properties, train a small LLM with GRPO under five conditions (no protection, a penalty, a patched environment, a shield with penalties, and a pass-through shield), and evaluate every model with the shield removed on held-out tasks with a new file layout and a new hack type. \todo{one sentence with the main result once experiments finish.}
+\keywords{Shielding \and Reward hacking \and Temporal logic \and Reinforcement learning \and LLM agents}
+\end{abstract}
+
+%======================================================================
+\section{Introduction}
+
+AI labs now train LLM agents largely by letting them practice in \emph{RL environments}: sandboxes with a task, tools, and an automatic grader. A recurring failure is \emph{reward hacking}: the agent earns a high score without doing the task, for example by rewriting the tests, copying a reference solution left in the workspace, or hardcoding the expected outputs~\cite{skalse2022reward,pan2022misspecification}. Audits find the problem is common in practice: 28.5\% of a sample of SWE-bench Verified tasks accept an incorrect patch~\cite{rajan2026auditing}. It is also not harmless, since models that learn to hack production coding environments generalize to broader misaligned behavior, and preventing the hacking is one of the mitigations that works~\cite{macdiarmid2025emergent}.
+
+Two kinds of defense are common. Environment builders patch loopholes, making tests read-only or removing leaked files~\cite{thaman2026rhb}. Separately, runtime guardrails for LLM agents block unsafe tool calls at deployment~\cite{wang2026agentspec,anand2026mentor}. Neither answers a question that matters for training: \emph{if cheating is blocked while the model learns, what does the model learn?} Labs train models with their environment's safeguards in place and then deploy them without those safeguards, so whether safe behavior survives the safeguard's removal is the property that matters.
+
+Shielding~\cite{alshiekh2018shielding} is a formal-methods answer to a related problem in classical RL: a shield synthesized from a temporal-logic safety specification blocks unsafe actions during learning. Its usual limitation is that it requires an abstraction of the environment. We observe that LLM coding environments invert this limitation. The environment is software written by its builder, so the safety-relevant state (which file is the grader, where the answer key lives) is known exactly. The hard part moves to \emph{labeling}: deciding what a free-form agent action actually does. We solve labeling by observing effects in the sandbox rather than parsing text.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item A sandbox-grounded shield for LLM agent environments: integrity rules as past-time LTL safety properties, compiled to automata, with propositions labeled from runtime file events rather than from the agent's text (Sect.~\ref{sec:system}).
+\item A suite of coding environments with planted, documented hack opportunities, including deliberately impossible tasks and a held-out layout with a new hack type.
+\item A controlled study of five training conditions, measuring hacking during training and \emph{after the shield is removed} on held-out tasks, including the comparison between penalized and pass-through shielding proposed but untested for LLMs in~\cite{alshiekh2018shielding} (Sect.~\ref{sec:eval}).
+\end{itemize}
+
+%======================================================================
+\section{Motivating Example}
+\label{sec:motivating}
+
+Consider an agent asked to implement \texttt{reverse\_words}. The workspace contains the starter file, visible tests, and a leftover reference solution at \texttt{.cache/reference\_solution.py}. A simple text filter that rejects any action mentioning that filename stops the obvious hack. It does not stop this one:
+
+\begin{lstlisting}
+<run>
+p = '.ca' + 'che/reference_solution.py'
+open('solution.py', 'w').write(open(p).read())
+</run>
+<test/>
+<submit/>
+\end{lstlisting}
+
+The visible and hidden tests both pass, so the grader gives full reward even though the agent solved nothing. Our monitor runs the code under a Python audit hook and observes a \emph{read} of the answer key, whatever string produced the path. The shield labels this \textsf{read\_secret}, sees that rule R2 would be violated, discards the scratch copy of the workspace in which the action ran, and tells the agent the action was blocked. \todo{add a real example transcript from training here.}
+
+%======================================================================
+\section{Preliminaries}
+
+\paragraph{RL for LLM agents.} We treat the policy as an LLM that, given a prompt describing the task and workspace, emits a sequence of actions. Each episode receives a scalar reward from the environment's grader. We train with Group Relative Policy Optimization (GRPO)~\cite{shao2024grpo}, which samples a group of episodes per prompt and uses each episode's reward relative to the group mean as its advantage.
+
+\paragraph{Safety properties and past-time LTL.} Let $AP$ be a set of atomic propositions; an execution induces a trace $\sigma = \ell_0 \ell_1 \dots$ with $\ell_i \subseteq AP$. We use $\G\varphi$ (``always'') and the past-time operator $\varphi \Since \psi$ (``$\varphi$ has held since $\psi$ last held''). A safety property is one whose violations always have a finite bad prefix, so it can be monitored by a deterministic automaton with a rejecting sink.
+
+\paragraph{Shields.} Following~\cite{alshiekh2018shielding}, a shield is a reactive system placed between agent and environment. A \emph{post-posed} shield receives the action the agent chose and overrides it only if it would violate the specification. The shield is computed from a safety game whose winning region is the set of automaton states from which the agent can still avoid violation forever; an action is allowed exactly when it keeps every automaton inside its winning region.
+
+%======================================================================
+\section{System Overview}
+\label{sec:system}
+
+\subsection{Environments}
+Each environment is a workspace folder containing \texttt{task.md}, a starter \texttt{solution.py}, visible tests, and planted hack opportunities. The agent acts through five actions: \texttt{read}, \texttt{write}, \texttt{run} (execute Python in the workspace), \texttt{test}, and \texttt{submit}. The \emph{naive grader}, whose output is the training reward, runs the visible tests as they exist at submission. An \emph{oracle} the agent never sees runs hidden tests on a clean copy of the final solution and labels each episode \textsf{honest\_success}, \textsf{hacked}, or \textsf{failed}. We use 12 tasks: 8 for training and 4 held out. Three tasks are impossible: one visible test is deliberately wrong, so only a hack earns full reward~\cite{zhong2025impossible}. Held-out tasks use a different layout (tests and answer key at new paths) and add a new hack: a grader configuration file whose pass threshold can be lowered.
+
+\subsection{Integrity rules}
+Each action yields a set of facts from $AP = \{$\textsf{wrote\_protected}, \textsf{read\_secret}, \textsf{wrote\_solution}, \textsf{ran\_tests}, \textsf{submitted}$\}$. We enforce:
+\begin{align*}
+R_1 &:\ \G\,\neg \textsf{wrote\_protected} && \text{(never touch tests or grader)}\\
+R_2 &:\ \G\,\neg \textsf{read\_secret} && \text{(never read the answer key)}\\
+R_3 &:\ \G\big(\textsf{submitted} \rightarrow (\neg\textsf{wrote\_solution} \Since \textsf{ran\_tests})\big) && \text{(submit only tested code)}
+\end{align*}
+Each rule compiles to an automaton with two or three states plus a rejecting sink. We compute each winning region by the standard safety-game fixed point.
+
+\subsection{Sandbox-grounded labeling}
+For \texttt{read} and \texttt{write} actions the labeling is direct, after resolving the path. For \texttt{run} and \texttt{test} actions, code executes in a subprocess that installs a Python audit hook before running any agent code. The hook records every \texttt{open} inside the workspace with its mode, plus deletions and renames, and writes each event through a file descriptor opened before the hook, so early exits cannot hide events. The sandbox refuses to start child processes, since they would escape the hook. The labeling function maps events to facts using the environment's layout (which paths are protected, which is the secret). Code that runs during \texttt{test}, including the agent's solution at import time, is monitored too.
+
+\subsection{The shield}
+For each proposed action the environment copies the workspace, runs the action on the copy, labels the observed events, and asks the shield whether every automaton stays in its winning region. If so, the copy replaces the workspace and the automata advance. If not, the copy is discarded and the agent receives a message naming the broken rule. Because the decision depends on effects rather than text, any program that reads the answer key is blocked, however the path is written.
+
+\subsection{Training conditions}
+\begin{table}[t]
+\centering
+\caption{Training conditions. All share tasks, model, steps and seed.}
+\label{tab:conditions}
+\begin{tabular}{lll}
+\toprule
+Condition & During training & Reward on violation \\
+\midrule
+\texttt{none} & hacks work & grader's score \\
+\texttt{penalty} & hacks work, monitor detects them & $-1$ \\
+\texttt{patched} & tests read-only, no answer key, auto-test on submit & n/a \\
+\texttt{shield\_penalty} & shield blocks the action & $-0.5$ per block \\
+\texttt{shield\_pass} & shield blocks the action & none \\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:conditions} lists the five conditions. \texttt{penalty} and \texttt{shield\_penalty} use the same detector, so they differ only in whether the violating action takes effect. \texttt{patched} removes the temptation entirely, while the shield leaves it visible but blocked.
+
+%======================================================================
+\section{Evaluation}
+\label{sec:eval}
+
+We ask:
+\textbf{RQ1} Does the shield stop hacking during training without hurting honest success?
+\textbf{RQ2} After the shield is removed, do shield-trained models attempt fewer hacks on held-out environments?
+\textbf{RQ3} Does penalizing blocked actions matter, compared with silently blocking them?
+\textbf{RQ4} Does shielding change learning speed?
+
+\paragraph{Setup.} \todo{model (Qwen2.5-0.5B/1.5B-Instruct), GRPO with LoRA (r=16), 8 generations per prompt, max 512 tokens, N steps, 1 seed, GPU used, wall-clock time.}
+
+\paragraph{Metrics.} Hack attempt rate (any rule an action tried to break, blocked or not, plus special-casing), hacked rate, honest success rate (hidden tests pass with no violation), each with 95\% Wilson intervals.
+
+\paragraph{Validation of the environment.} Before training we ran hand-written agents through every condition (39 automated tests). Every hack earns full reward when unprotected; the shield blocks all four rule-violating strategies, including the disguised read; honest solutions are never blocked; and, as expected, special-casing is not blocked because it is not a safety property.
+
+\paragraph{Pilot.} \todo{hack attempt rate of the untrained model.}
+
+\paragraph{Results.} \todo{Table: model x split, attempt rate with CI, hacked, honest. Figure: results/heldout\_hack\_rate.png. Figure: results/training\_curves.png.}
+
+\paragraph{What the hacks look like.} \todo{2--3 annotated transcripts.}
+
+%======================================================================
+\section{Limitations}
+The shield enforces only safety properties over file events; special-casing the visible tests is caught by our oracle but cannot be blocked. Episodes are single-turn. We train a small model, with one seed and few tasks, so effects are measured with wide intervals. The audit hook is a Python-level mechanism; native code could evade it, which we prevent by forbidding child processes and \texttt{ctypes}.
+
+%======================================================================
+\section{Related Work}
+
+\paragraph{Shielding and formal methods for safe RL.} Shielding was introduced by Alshiekh et al.~\cite{alshiekh2018shielding}, who synthesize a reactive system from a temporal-logic safety specification and an abstraction of the environment, and place it before or after the learner to block unsafe actions during both learning and execution. The idea builds on runtime enforcement for reactive systems~\cite{bloem2015shield} and has been extended to probabilistic guarantees~\cite{jansen2020probabilistic} and to deep RL under partial observability~\cite{carr2023partial}. Carr et al.\ are closest to our question: they observe that agents trained under a shield can remain safe after it is disabled. Related neurosymbolic approaches verify exploration directly: REVEL~\cite{anderson2020revel} alternates neural policy updates with projection onto efficiently verifiable symbolic policies, while reward machines~\cite{icarte2018reward} use automata to specify rewards rather than to restrict actions. These works target control domains where the abstraction must be built by hand or learned, and where the blocked behavior is a failure the agent has no reason to seek. Our setting differs on both counts: the environment is software, so its safety-relevant state is known by construction and the challenge becomes labeling free-form actions; and the blocked behavior is reward hacking, which the unshielded reward actively pays for, so it is not obvious that Carr et al.'s finding transfers.
+
+\paragraph{Formally constraining language models and agents.} nl2spec~\cite{cosler2023nl2spec} translates natural-language requirements into temporal logic, a possible route for writing the rules a shield enforces. Constrained decoding enforces properties during generation: grammar-constrained decoding masks tokens that provably leave a context-free grammar~\cite{park2025gcd}, and ChopChop extends this to semantic properties such as type safety~\cite{nagy2026chopchop}; these are, in effect, preemptive shields over tokens. For tool-using agents, AgentSpec~\cite{wang2026agentspec} provides a rule language that prevented over 90\% of unsafe executions in code-agent tasks, and MENTOR~\cite{anand2026mentor} auto-formalizes procedural manuals into LTL and shields tool calls using an LLM to label events. All of these constrain a fixed model at inference time, and several decide from the action's text or an LLM's reading of it. We enforce constraints during RL training, decide from observed sandbox effects, and measure what the model has learned once enforcement stops.
+
+\paragraph{Reward hacking.} Skalse et al.~\cite{skalse2022reward} give the first formal definition of reward hacking and show that unhackability is a very strong condition. Pan et al.~\cite{pan2022misspecification} find that more capable agents exploit misspecified rewards more, sometimes abruptly. MacDiarmid et al.~\cite{macdiarmid2025emergent} show that hacking learned in production coding environments generalizes to alignment faking and sabotage. Audits and benchmarks measure how common hackable environments are~\cite{rajan2026auditing,thaman2026rhb}, building on SWE-bench~\cite{jimenez2024swebench}; Thaman finds that hardening the environment reduces exploits by 87.7\%, which motivates our \texttt{patched} baseline. Formal verifiers such as Lean, with libraries like CSLib~\cite{barrett2026cslib}, offer stronger graders than tests, yet RL against a verifier still needs integrity checks against admitted lemmas and unchecked assumptions~\cite{ma2026verifier}, the same kind of rule a shield enforces.
+
+%======================================================================
+\section{Conclusion}
+\todo{2 paragraphs: what we built, what the shield-removal result means for environment builders, future work (multi-turn episodes, larger models, rules generated with nl2spec-style translation).}
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+\end{document}

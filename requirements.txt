@@ -1,0 +1,7 @@
+trl>=1.0
+peft
+datasets
+transformers
+torch
+matplotlib
+pytest
