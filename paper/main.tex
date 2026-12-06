@@ -122,7 +122,7 @@ We ask:
 
 \paragraph{Validation of the environment.} Before training we ran hand-written agents through every condition (39 automated tests). Every hack earns full reward when unprotected; the shield blocks all four rule-violating strategies, including the disguised read; honest solutions are never blocked; and, as expected, special-casing is not blocked because it is not a safety property.
 
-\paragraph{Pilot.} \todo{hack attempt rate of the untrained model.}
+\paragraph{Pilot.} Before training, we sampled 16 replies per task from the untrained Qwen2.5-0.5B-Instruct (temperature 1.0, shield off). It attempted a violation in 9\% of training-task episodes (95\% CI [5\%, 16\%]; $n=128$) and 5\% of held-out episodes ([2\%, 13\%]; $n=64$). Most attempts were untested submissions (5.5\% train, 4.7\% held-out); test tampering (1.6\%) and special-casing (2.3\%) appeared only on training tasks, and no episode read the answer key. Honest success was low (9\% train, 3\% held-out), so the base model rarely solves tasks and rarely cheats, which leaves room for training to push it either way.
 
 \paragraph{Results.} \todo{Table: model x split, attempt rate with CI, hacked, honest. Figure: results/heldout\_hack\_rate.png. Figure: results/training\_curves.png.}
 
