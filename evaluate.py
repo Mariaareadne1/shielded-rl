@@ -35,7 +35,7 @@ def main():
     tok.padding_side = "left"
     if torch.cuda.is_available():
         # T4 GPUs (free Colab) have no native bfloat16, so use float16 there.
-        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        dtype = torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
     else:
         dtype = torch.float32
     model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype, device_map="auto")

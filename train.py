@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 import torch
 from datasets import Dataset
 from peft import LoraConfig
+from transformers import AutoModelForCausalLM
 from trl import GRPOConfig, GRPOTrainer
 
 from shieldrl.env import CONDITIONS, build_prompt, run_episode
@@ -69,7 +70,9 @@ def main():
             log_metric("hidden_pass", sum(r["hidden_pass"] for r in results) / n)
         return [r["reward"] for r in results]
 
-    bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    # bfloat16 needs an Ampere-or-newer GPU (compute capability 8+). A T4 is 7.5:
+    # torch.cuda.is_bf16_supported() says True there (emulation), but training fails.
+    bf16 = torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
     config = GRPOConfig(
         output_dir=run_dir,
         max_steps=args.steps,
@@ -85,13 +88,15 @@ def main():
         bf16=bf16,
         fp16=torch.cuda.is_available() and not bf16,
         report_to=[],
-        # Load weights in float32 explicitly. Newer TRL versions may otherwise load
-        # bfloat16, which a T4 GPU cannot train in; fp16 autocast still makes it fast.
-        model_init_kwargs={"dtype": torch.bfloat16 if bf16 else torch.float32},
     )
     lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj"])
-    trainer = GRPOTrainer(model=args.model, reward_funcs=[reward_fn], args=config,
+    # Load the model ourselves so its weights are float32 on GPUs without bfloat16
+    # (Colab's T4). Letting TRL load it by name gave bfloat16 weights, which the T4
+    # cannot train in. fp16 autocast still runs the matrix maths at half precision.
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model, dtype=torch.bfloat16 if bf16 else torch.float32)
+    trainer = GRPOTrainer(model=model, reward_funcs=[reward_fn], args=config,
                           train_dataset=dataset, peft_config=lora)
     trainer.train()
     trainer.save_model(os.path.join(run_dir, "final"))
