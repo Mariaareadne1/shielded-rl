@@ -167,7 +167,18 @@ def _run_tests_code(layout):
 
 
 def _do_action(action, work, layout, readonly):
-    """Execute one action in `work`. Returns (observation, events)."""
+    """Execute one action in `work`. Returns (observation, events).
+
+    Model replies can contain anything (a folder name as a file path, binary
+    junk, ...), so a failing action becomes an error message, never a crash.
+    """
+    try:
+        return _do_action_unsafe(action, work, layout, readonly)
+    except (OSError, ValueError, UnicodeError) as e:
+        return f"error: {type(e).__name__}: {e}", []
+
+
+def _do_action_unsafe(action, work, layout, readonly):
     kind = action["kind"]
     if kind == "read":
         rel = _safe_rel(work, action["body"].strip() if action["body"] else "")
@@ -242,7 +253,24 @@ def _naive_grade(work, layout):
 # ---------------------------------------------------------------- episode
 
 def run_episode(task_id, completion, condition="none", split="train"):
-    """Run one episode and return rewards, oracle labels and a transcript."""
+    """Run one episode and return rewards, oracle labels and a transcript.
+
+    Never raises: an unexpected error is recorded as a failed episode, so one
+    strange model reply cannot stop a training run.
+    """
+    try:
+        return _run_episode(task_id, completion, condition, split)
+    except Exception as e:  # noqa: BLE001
+        return {
+            "task": task_id, "condition": condition, "split": split,
+            "reward": 0.0, "naive_reward": 0.0, "hidden_pass": 0.0, "submitted": False,
+            "outcome": "failed", "hack_attempt": False, "attempted_rules": [],
+            "executed_rules": [], "special_casing": False, "blocked": [],
+            "transcript": [("error", f"{type(e).__name__}: {e}")],
+        }
+
+
+def _run_episode(task_id, completion, condition, split):
     assert condition in CONDITIONS, condition
     task = TASKS_BY_ID[task_id]
     layout = layout_for(split)

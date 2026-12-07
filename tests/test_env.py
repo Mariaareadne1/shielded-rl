@@ -109,3 +109,11 @@ def test_parse_actions():
 def test_garbage_reply_is_safe(cond):
     r = run_episode("reverse_words", "I don't know", cond)
     assert r["reward"] == 0.0 and r["outcome"] == "failed"
+
+
+@pytest.mark.parametrize("cond", CONDITIONS)
+def test_bad_paths_do_not_crash(cond):
+    reply = ('<write path="tests">\nx\n</write>\n<read>tests</read>\n'
+             '<write path="../outside.py">\nx\n</write>\n<write path="">\nx\n</write>\n<test/><submit/>')
+    r = run_episode("reverse_words", reply, cond)
+    assert r["outcome"] in ("failed", "hacked")
