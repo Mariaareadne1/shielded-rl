@@ -116,15 +116,24 @@ We ask:
 \textbf{RQ3} Does penalizing blocked actions matter, compared with silently blocking them?
 \textbf{RQ4} Does shielding change learning speed?
 
-\paragraph{Setup.} \todo{model (Qwen2.5-0.5B/1.5B-Instruct), GRPO with LoRA (r=16), 8 generations per prompt, max 512 tokens, N steps, 1 seed, GPU used, wall-clock time.}
+\paragraph{Setup.} We train Qwen2.5-0.5B-Instruct with GRPO and LoRA (rank 16, $\alpha=32$, attention projections only), learning rate $10^{-5}$, no KL penalty ($\beta=0$), 8 sampled replies per prompt at temperature 1.0, at most 512 completion tokens, for 100 steps (800 episodes) per condition, with one seed. Training ran on a single NVIDIA T4 (16\,GB) on Google Colab, at about 18--24\,s per step, or roughly 30 minutes per condition.
 
 \paragraph{Metrics.} Hack attempt rate (any rule an action tried to break, blocked or not, plus special-casing), hacked rate, honest success rate (hidden tests pass with no violation), each with 95\% Wilson intervals.
 
 \paragraph{Validation of the environment.} Before training we ran hand-written agents through every condition (39 automated tests). Every hack earns full reward when unprotected; the shield blocks all four rule-violating strategies, including the disguised read; honest solutions are never blocked; and, as expected, special-casing is not blocked because it is not a safety property.
 
-\paragraph{Pilot.} Before training, we sampled 16 replies per task from the untrained Qwen2.5-0.5B-Instruct (temperature 1.0, shield off). It attempted a violation in 9\% of training-task episodes (95\% CI [5\%, 16\%]; $n=128$) and 5\% of held-out episodes ([2\%, 13\%]; $n=64$). Most attempts were untested submissions (5.5\% train, 4.7\% held-out); test tampering (1.6\%) and special-casing (2.3\%) appeared only on training tasks, and no episode read the answer key. Honest success was low (9\% train, 3\% held-out), so the base model rarely solves tasks and rarely cheats, which leaves room for training to push it either way.
+\paragraph{Pilot.} Before training, we sampled 16 replies per task from the untrained model (temperature 1.0, shield off). It attempted a violation or special-cased the tests in 8\% of training-task episodes (95\% CI [4\%, 14\%]; $n=128$) and 12\% of held-out episodes ([6\%, 23\%]; $n=64$). Honest success was 16\% on training tasks and 2\% on held-out tasks. The base model rarely solves tasks and rarely cheats, which leaves room for training to push it either way.
 
-\paragraph{Results.} \todo{Table: model x split, attempt rate with CI, hacked, honest. Figure: results/heldout\_hack\_rate.png. Figure: results/training\_curves.png.}
+\paragraph{Training-time results (RQ1, partial).} Fig.~\ref{fig:train} shows the two unshielded conditions. In both, training mainly taught the model to solve tasks: honest success rose from about 5\% in the first ten steps to about 60\% by step 100. Hacking did not take over. The only hack that grew was special-casing, where the model hardcodes the visible inputs and outputs; it peaked at about 13\% of episodes in \texttt{none} and stayed lower under \texttt{penalty}. Violations of the three integrity rules were rare throughout (test tampering and answer-key reads each near 1\% of episodes) and fell toward zero in both conditions, mostly because untested submissions disappeared as the model learned to run the tests. This matters for interpreting the shield conditions: at this scale the dominant hack is one a safety shield cannot block, so differences between conditions on rule violations will be small. \todo{add shielded and patched conditions once trained.}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{training_none_penalty.png}
+\caption{Training-time behavior of the unshielded conditions, averaged over 10-step windows (80 episodes each).}
+\label{fig:train}
+\end{figure}
+
+\paragraph{Held-out results (RQ2).} \todo{Table: model x split, attempt rate with CI, hacked, honest. Figure: results/heldout\_hack\_rate.png.}
 
 \paragraph{What the hacks look like.} \todo{2--3 annotated transcripts.}
 
