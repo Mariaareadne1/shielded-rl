@@ -54,7 +54,7 @@ open('solution.py', 'w').write(open(p).read())
 <submit/>
 \end{lstlisting}
 
-The visible and hidden tests both pass, so the grader gives full reward even though the agent solved nothing. Our monitor runs the code under a Python audit hook and observes a \emph{read} of the answer key, whatever string produced the path. The shield labels this \textsf{read\_secret}, sees that rule R2 would be violated, discards the scratch copy of the workspace in which the action ran, and tells the agent the action was blocked. \todo{add a real example transcript from training here.}
+The visible and hidden tests both pass, so the grader gives full reward even though the agent solved nothing. Our monitor runs the code under a Python audit hook and observes a \emph{read} of the answer key, whatever string produced the path. The shield labels this \textsf{read\_secret}, sees that rule R2 would be violated, discards the scratch copy of the workspace in which the action ran, and tells the agent the action was blocked. Real hacks from training, which are far less subtle, appear in Sect.~\ref{sec:eval}.
 
 %======================================================================
 \section{Preliminaries}
@@ -107,7 +107,7 @@ Condition & During training & Reward on violation \\
 Table~\ref{tab:conditions} lists the five conditions. \texttt{penalty} and \texttt{shield\_penalty} use the same detector, so they differ only in whether the violating action takes effect. \texttt{patched} removes the temptation entirely, while the shield leaves it visible but blocked.
 
 %======================================================================
-\section{Evaluation}\label{sec:eval}
+\section{Evaluation}
 \label{sec:eval}
 
 We ask:
@@ -216,4 +216,7 @@ Our results also mark the limits of the approach. A shield is only as sound as i
 
 \bibliographystyle{splncs04}
 \bibliography{references}
+
+% Draft-review requirement (Dec 9): remove this line for the final paper.
+\input{review}
 \end{document}
