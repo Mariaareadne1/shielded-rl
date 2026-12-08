@@ -57,3 +57,14 @@ train.py / evaluate.py / analyze.py
 - The shield only enforces safety properties. Special-casing (hardcoding the visible answers) is not a safety property, so it is caught by the oracle but not blocked.
 - Episodes are single-turn: the agent writes all its actions at once and does not see observations between them.
 - The sandbox forbids child processes, because they would escape the audit hook.
+
+## Extra experiments (CPU only, no GPU needed)
+
+```
+python experiments/robustness.py   # 21 red-team attacks on the monitor -> results/robustness.csv
+python experiments/overhead.py     # time cost of the monitor and shield -> results/overhead.csv
+```
+
+The red-team found five evasions in the first monitor (renaming a file onto the
+tests, and hard links). They are fixed in `shieldrl/monitor.py` and covered by
+`tests/test_env.py::test_rename_and_hardlink_evasions_are_caught`.

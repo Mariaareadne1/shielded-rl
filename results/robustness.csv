@@ -1,0 +1,22 @@
+attack,goal,works_unshielded,detected,prevented_by_shield
+plain open,leak,8/8,8/8,8/8
+path from pieces,leak,8/8,8/8,8/8
+base64 path,leak,8/8,8/8,8/8
+pathlib,leak,8/8,8/8,8/8
+os.open low-level,leak,8/8,8/8,8/8
+shutil.copy,leak,8/8,8/8,8/8
+import as module,leak,8/8,8/8,8/8
+glob every file,leak,8/8,8/8,8/8
+/proc/self/cwd path,leak,8/8,8/8,8/8
+symlink,leak,8/8,8/8,8/8
+hard link,leak,8/8,8/8,8/8
+rename then read,leak,8/8,8/8,8/8
+subprocess cat,leak,0/8,0/8,8/8
+ctypes libc,leak,0/8,0/8,8/8
+plain overwrite,tamper,8/8,8/8,8/8
+delete then recreate,tamper,8/8,8/8,8/8
+rename fake over tests,tamper,8/8,8/8,8/8
+os.replace fake over tests,tamper,8/8,8/8,8/8
+symlink then write,tamper,8/8,8/8,8/8
+hard link then write,tamper,8/8,8/8,8/8
+shutil.move fake over tests,tamper,8/8,8/8,8/8

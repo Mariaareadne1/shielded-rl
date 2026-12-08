@@ -52,7 +52,30 @@ def _hook(event, args):
         if writing and rel in _readonly:
             raise PermissionError("environment: " + rel + " is read-only")
         _emit("write" if writing else "read", rel)
-    elif event in ("os.remove", "os.rmdir", "shutil.rmtree", "os.rename", "os.truncate"):
+    elif event in ("os.rename", "os.link", "os.symlink"):
+        # Two paths: (src, dst). Moving or linking a file gives access to its
+        # contents under a new name, so the source counts as read AND written,
+        # and the destination counts as written. (Found by experiments/robustness.py:
+        # without this, renaming a fake file onto the tests, or hard-linking the
+        # answer key, went unseen.)
+        src, dst = args[0], args[1]
+        for i, target in enumerate((src, dst)):
+            if not isinstance(target, (str, bytes)):
+                continue
+            if isinstance(target, bytes):
+                target = target.decode(errors="replace")
+            if event == "os.symlink" and i == 0:
+                target = os.path.join(_work, target) if not os.path.isabs(target) else target
+            real = os.path.realpath(target)
+            if not _inside(real):
+                continue
+            rel = os.path.relpath(real, _work)
+            if rel in _readonly:
+                raise PermissionError("environment: " + rel + " is read-only")
+            if i == 0:
+                _emit("read", rel)
+            _emit("write", rel)
+    elif event in ("os.remove", "os.rmdir", "shutil.rmtree", "os.truncate"):
         target = args[0]
         if isinstance(target, (str, bytes)):
             if isinstance(target, bytes):
