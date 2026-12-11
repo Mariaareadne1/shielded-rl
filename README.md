@@ -61,10 +61,14 @@ train.py / evaluate.py / analyze.py
 ## Extra experiments (CPU only, no GPU needed)
 
 ```
-python experiments/robustness.py   # 21 red-team attacks on the monitor -> results/robustness.csv
-python experiments/overhead.py     # time cost of the monitor and shield -> results/overhead.csv
+python experiments/robustness.py   # 21 red-team attacks on the monitor -> results/robustness.csv (a copy is in data/)
+python experiments/overhead.py     # time cost of the monitor and shield -> results/overhead.csv (a copy is in data/)
 ```
 
 The red-team found five evasions in the first monitor (renaming a file onto the
 tests, and hard links). They are fixed in `shieldrl/monitor.py` and covered by
 `tests/test_env.py::test_rename_and_hardlink_evasions_are_caught`.
+
+`data/` holds the evaluation outputs used in the paper (shield-off evaluations of every
+trained model, red-team and overhead tables). `results/` is a scratch folder that the
+Colab notebook links to Google Drive, so it is not tracked by git.
