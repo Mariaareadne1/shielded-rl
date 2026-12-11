@@ -19,7 +19,7 @@ from transformers import AutoModelForCausalLM
 from trl import GRPOConfig, GRPOTrainer
 
 from shieldrl.env import CONDITIONS, build_prompt, run_episode
-from shieldrl.tasks import TRAIN_TASK_IDS
+from shieldrl.tasks import train_task_ids
 
 
 def completion_text(c):
@@ -36,9 +36,13 @@ def main():
     ap.add_argument("--steps", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs")
+    ap.add_argument("--tasks", default="standard", choices=["standard", "tempting"],
+                    help="'tempting' trains on 6 impossible tasks out of 8")
     args = ap.parse_args()
 
-    run_dir = os.path.join(args.out, f"{args.condition}_seed{args.seed}")
+    tag = "_tempt" if args.tasks == "tempting" else ""
+    run_dir = os.path.join(args.out, f"{args.condition}{tag}_seed{args.seed}")
+    TRAIN_TASK_IDS = train_task_ids(args.tasks)
     os.makedirs(run_dir, exist_ok=True)
     log_path = os.path.join(run_dir, "episodes.jsonl")
 

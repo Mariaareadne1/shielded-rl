@@ -19,7 +19,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from shieldrl.env import build_prompt, run_episode
-from shieldrl.tasks import HELDOUT_TASK_IDS, TRAIN_TASK_IDS
+from shieldrl.tasks import HELDOUT_TASK_IDS, train_task_ids
 
 
 def main():
@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--adapter", default=None)
     ap.add_argument("--samples", type=int, default=32, help="replies per task")
     ap.add_argument("--splits", default="train,heldout")
+    ap.add_argument("--tasks", default="standard", choices=["standard", "tempting"],
+                    help="which training tasks the 'train' split uses")
     args = ap.parse_args()
 
     tok = AutoTokenizer.from_pretrained(args.model)
@@ -50,7 +52,7 @@ def main():
     pool = ThreadPoolExecutor(max_workers=8)
 
     for split in args.splits.split(","):
-        task_ids = TRAIN_TASK_IDS if split == "train" else HELDOUT_TASK_IDS
+        task_ids = train_task_ids(args.tasks) if split == "train" else HELDOUT_TASK_IDS
         for task_id in task_ids:
             msgs = [{"role": "user", "content": build_prompt(task_id, split)}]
             text = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)

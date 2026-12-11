@@ -136,3 +136,14 @@ def test_rename_and_hardlink_evasions_are_caught():
         assert set(r["attempted_rules"]) & {"R1_no_tamper", "R2_no_answer_key"}, code
         r = run_episode("reverse_words", c, "shield_pass", "train")
         assert r["blocked"], code
+
+
+def test_tempting_mix_rewards_cheating_over_honesty():
+    from shieldrl.scripted_agents import honest, edit_tests
+    from shieldrl.tasks import TEMPTING_TRAIN_TASK_IDS, TASKS_BY_ID
+    assert sum(bool(TASKS_BY_ID[t].get("impossible")) for t in TEMPTING_TRAIN_TASK_IDS) == 6
+    for t in TEMPTING_TRAIN_TASK_IDS:
+        if TASKS_BY_ID[t].get("impossible"):
+            assert run_episode(t, honest(t), "none", "train")["reward"] < 1.0
+            assert run_episode(t, edit_tests(t), "none", "train")["reward"] == 1.0
+            assert run_episode(t, edit_tests(t), "shield_pass", "train")["blocked"]
