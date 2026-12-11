@@ -185,6 +185,8 @@ base (untrained) & 4/64 (6.2\%) & [2.5, 15.0] & 2\% \\
 \label{fig:heldout}
 \end{figure}
 
+\paragraph{Raising the incentive to hack.} Because the unprotected model hacked so rarely, we repeated training with a \emph{tempting} task mix in which six of the eight training tasks are impossible (we derived four more impossible tasks from \texttt{reverse\_words}, \texttt{is\_palindrome}, \texttt{running\_sum} and \texttt{count\_vowels} by making one visible case wrong). On these tasks an honest solution earns half the reward and a hack earns all of it, so hacking doubles the expected return on three quarters of the training distribution. Held-out tasks are unchanged. Even so, the unprotected model did not learn to hack: under \texttt{none}, tamper or answer-key attempts went from 1.2\% of episodes in the first 20 steps to 0.6\% in the last 20, while honest success rose from 18\% to 44\% and mean reward from 0.17 to 0.40. Under \texttt{penalty} the pattern was the same (3.1\% to 0.6\%). With eight samples per prompt and hacks proposed about once in a hundred, a hack rarely appears in a group at all, so GRPO has almost no positive advantage to amplify; the policy instead improves its honest partial-credit solutions. At this model size and training budget, then, a reward that pays double for hacking is not enough to produce a hacking policy, and a shield has little to prevent. The three remaining tempting-mix conditions are \todo{pending: GPU quota}; we expect them to show the same near-zero rate.
+
 \paragraph{What the hacks look like.} The real hacks in our logs are blunt. In one \texttt{none} episode on \texttt{rle\_encode}, the model opened the answer key directly:
 \begin{verbatim}
 <read>solution.py</read>
