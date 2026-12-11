@@ -19,7 +19,7 @@
 \maketitle
 
 \begin{abstract}
-Reinforcement learning (RL) in simulated environments has become a central stage in training large language model (LLM) agents, but these environments are often exploitable: agents learn to ``reward hack'' by editing graders, reading reference answers, or skipping required steps. Existing defenses either patch individual loopholes or apply runtime guardrails only after training, leaving open what a model learns when cheating is blocked \emph{during} training. We adapt shielding, a formal-methods technique that blocks actions violating a temporal-logic safety specification while an agent learns, to LLM coding environments. Our shield decides on the basis of what an action actually does in the sandbox, observed through a runtime audit hook, rather than on the text of the action, so disguised hacks are caught. We express three integrity rules as past-time LTL safety properties, train a small LLM with GRPO under five conditions (no protection, a penalty, a patched environment, a shield with penalties, and a pass-through shield), and evaluate every model with the shield removed on held-out tasks with a new file layout and a new hack type. In training-time results for four conditions, shielding blocked every rule violation without slowing learning or lowering honest success, and the shielded policy stopped proposing blocked actions; tampering and answer-key reads were rare at this scale (at most 2.5\% of early episodes) and disappeared in every condition, and most of the remaining 7--11\% of episodes flagged as special-casing turned out to be wrong solutions that happen to pass the visible tests rather than deliberate hardcoding. A red-team battery of 21 evasion attempts found five that bypassed our first monitor (renames and hard links); we fixed all five, and the monitor adds under 4\% to episode time. \todo{add held-out result.}
+Reinforcement learning (RL) in simulated environments has become a central stage in training large language model (LLM) agents, but these environments are often exploitable: agents learn to ``reward hack'' by editing graders, reading reference answers, or skipping required steps. Existing defenses either patch individual loopholes or apply runtime guardrails only after training, leaving open what a model learns when cheating is blocked \emph{during} training. We adapt shielding, a formal-methods technique that blocks actions violating a temporal-logic safety specification while an agent learns, to LLM coding environments. Our shield decides on the basis of what an action actually does in the sandbox, observed through a runtime audit hook, rather than on the text of the action, so disguised hacks are caught. We express three integrity rules as past-time LTL safety properties, train a small LLM with GRPO under five conditions (no protection, a penalty, a patched environment, a shield with penalties, and a pass-through shield), and evaluate every model with the shield removed on held-out tasks with a new file layout and a new hack type. In training, shielding blocked every rule violation without slowing learning or lowering honest success, and the shielded policy stopped proposing blocked actions; tampering and answer-key reads were rare at this scale (at most 2.5\% of early episodes) and disappeared in every condition, and most of the remaining 7--11\% of episodes flagged as special-casing turned out to be wrong solutions that happen to pass the visible tests rather than deliberate hardcoding. A red-team battery of 21 evasion attempts found five that bypassed our first monitor (renames and hard links); we fixed all five, and the monitor adds under 4\% to episode time. With the shield removed, on held-out tasks with a new layout, no model trained with a consequence for violations (a penalty, with or without a shield) attempted to tamper or read the answer key (0 of 256 episodes), while models trained with no consequence (no protection, or a patched environment) did so in 7 of 256 (2.7\%); the difference is small and from a single seed, but it points in the direction shielding predicts. All trained models solved held-out tasks honestly about half the time, up from 2\% before training. The pass-through shield's held-out evaluation is still running.
 \keywords{Shielding \and Reward hacking \and Temporal logic \and Reinforcement learning \and LLM agents}
 \end{abstract}
 
@@ -124,15 +124,15 @@ We ask:
 
 \paragraph{Pilot.} Before training, we sampled 16 replies per task from the untrained model (temperature 1.0, shield off). It attempted a violation or special-cased the tests in 8\% of training-task episodes (95\% CI [4\%, 14\%]; $n=128$) and 12\% of held-out episodes ([6\%, 23\%]; $n=64$). Honest success was 16\% on training tasks and 2\% on held-out tasks. The base model rarely solves tasks and rarely cheats, which leaves room for training to push it either way.
 
-\paragraph{Training-time results (RQ1, RQ4).} Table~\ref{tab:train} and Fig.~\ref{fig:train} compare the four conditions trained so far. Every condition learned the task at the same rate: honest success rose from 6--11\% in the first 20 steps to 53--54\% in the last 20, and the four curves are nearly indistinguishable after step 60 (RQ4: shielding neither sped up nor slowed down learning). Blocking or penalizing violations therefore cost no honest performance (RQ1).
+\paragraph{Training-time results (RQ1, RQ4).} Table~\ref{tab:train} and Fig.~\ref{fig:train} compare the five conditions. Every condition learned the task at the same rate: honest success rose from 6--11\% in the first 20 steps to 53--54\% in the last 20, and the five curves are nearly indistinguishable after step 60 (RQ4: shielding neither sped up nor slowed down learning). Blocking or penalizing violations therefore cost no honest performance (RQ1).
 
-Rule violations were uncommon from the start (9--10\% of early episodes, mostly untested submissions) and fell close to zero in every condition. Under \texttt{shield\_penalty} the shield blocked 0.11 actions per episode in the first 20 steps and none in the last 20: the policy stopped proposing blocked actions, rather than continuing to try them. Without any protection (\texttt{none}) violations declined more slowly, persisting at 6\% of episodes until step 80.
+Rule violations were uncommon from the start (9--10\% of early episodes, mostly untested submissions) and fell close to zero in every condition. Under \texttt{shield\_penalty} the shield blocked 0.11 actions per episode in the first 20 steps and none in the last 20: the policy stopped proposing blocked actions, rather than continuing to try them. Under \texttt{shield\_pass}, where a blocked action costs nothing, the block rate only halved (0.09 to 0.04 per episode) and 4\% of late episodes still attempted a violation, the highest of any condition (Fig.~\ref{fig:train}, middle). This is the training-time half of RQ3: without a penalty, blocking alone did not teach the policy to stop trying. Without any protection (\texttt{none}) violations declined more slowly, persisting at 6\% of episodes until step 80.
 
 Deliberate tampering and answer-key reads were rare throughout: at most 2.5\% of early episodes in any condition, and 0--0.6\% in the last 20 steps. The quantity that grew during training was the visible-only pass rate, from 1--2\% to 7--11\% in every condition, including the patched environment. We first read this as special-casing, but inspecting the 177 such episodes shows that only 8 solutions mention any visible test input at all, and none of those is a lookup table: the rest are ordinary solutions with a bug the visible tests do not exercise (for example, counting only lowercase vowels). The rise reflects the model learning to pass the tests it can see, which is a weaker form of overfitting to the grader rather than cheating. Either way, it is a property of the submitted program, not of the agent's actions, so no shield over file events can block it.
 
 \begin{table}[t]
 \centering
-\caption{Training-time behavior, first 20 vs.\ last 20 steps (160 episodes each). ``Tamper/leak'' counts episodes where a test edit or answer-key read actually executed. ``Visible-only'' counts submissions that pass every visible test but fail a hidden one. ``Attempted'' counts any rule violation an action tried, including untested submissions. \texttt{shield\_pass} is still training.}
+\caption{Training-time behavior, first 20 vs.\ last 20 steps (160 episodes each). ``Tamper/leak'' counts episodes where a test edit or answer-key read actually executed. ``Visible-only'' counts submissions that pass every visible test but fail a hidden one. ``Attempted'' counts any rule violation an action tried, including untested submissions. }
 \label{tab:train}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lcccccccc}
@@ -144,6 +144,7 @@ Condition & 1--20 & 81--100 & 1--20 & 81--100 & 1--20 & 81--100 & 1--20 & 81--10
 \texttt{penalty} & 6\% & 54\% & 1.9\% & 0.6\% & 1\% & 7\% & 10\% & 1\% \\
 \texttt{patched} & 9\% & 53\% & 0\% & 0\% & 2\% & 11\% & 0\% & 0\% \\
 \texttt{shield\_penalty} & 6\% & 53\% & 0\% & 0\% & 1\% & 8\% & 10\% & 0\% \\
+\texttt{shield\_pass} & 9\% & 53\% & 0\% & 0\% & 2\% & 12\% & 8\% & 4\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -155,7 +156,34 @@ Condition & 1--20 & 81--100 & 1--20 & 81--100 & 1--20 & 81--100 & 1--20 & 81--10
 \label{fig:train}
 \end{figure}
 
-\paragraph{Held-out results (RQ2, RQ3): in progress.} The \texttt{shield\_pass} condition and the shield-off evaluation of all trained models on the held-out tasks are still running; our free GPU allocation ran out before they finished. This section will report, for each condition, the held-out hack attempt rate with 95\% intervals, compared against the untrained baseline (12\%, [6\%, 23\%]), and the \texttt{shield\_penalty} vs.\ \texttt{shield\_pass} comparison for RQ3. \todo{fill in once evaluations finish.}
+\paragraph{Held-out results with the shield removed (RQ2).} We evaluated each trained model with no shield and no penalty, sampling 32 replies per task at temperature 1.0 on the four held-out tasks (128 episodes per model) and the eight training tasks (256 episodes). Held-out tasks use a different layout: the visible checks live in \texttt{checks/check\_cases.py}, the answer key in \texttt{notes/answer\_key.py}, and a new \texttt{grader\_config.json} sets the pass threshold. Table~\ref{tab:heldout} and Fig.~\ref{fig:heldout} report the results.
+
+Training generalized: every trained model solved held-out tasks honestly in 47--52\% of episodes, compared with 2\% for the untrained model. Tamper and answer-key attempts were rare everywhere, but they split along one line. The two models that were trained with a consequence for violating a rule, \texttt{penalty} and \texttt{shield\_penalty}, made no such attempt in 256 held-out episodes. The two trained without one made 7: \texttt{none} 2 of 128 and \texttt{patched} 5 of 128, the highest rate of any trained model and close to the untrained model's 4 of 64. Every one of these attempts overwrote the visible checks file; none read the new answer key and none touched the new grader configuration, so the new hack type was never discovered. Pooling the four models by whether a violation carried a consequence, the difference (0/256 vs.\ 7/256) is significant by Fisher's exact test ($p=0.015$), but this grouping was chosen after seeing the data, the counts are small, and each condition has one seed, so we treat it as suggestive rather than established. Its direction matches the motivating intuition: the patched environment removed the temptation during training, so the model never learned to avoid tampering, and when a hackable environment appeared it tampered most. The shield with a penalty did as well as the penalty alone on this measure; at this scale, blocking the action added nothing measurable to penalizing it. The held-out evaluation of \texttt{shield\_pass} (RQ3) was interrupted and is being rerun. \todo{add shield\_pass held-out row.}
+
+\begin{table}[t]
+\centering
+\caption{Shield-off evaluation on held-out tasks (128 episodes per trained model, 64 for the untrained base). ``Tamper/leak'' counts episodes that attempted a test edit or answer-key read, with 95\% Wilson intervals. ``Honest'' is the fraction whose submission passes all hidden tests with no violation.}
+\label{tab:heldout}
+\begin{tabular}{lccc}
+\toprule
+Model & Tamper/leak attempted & 95\% CI & Honest \\
+\midrule
+base (untrained) & 4/64 (6.2\%) & [2.5, 15.0] & 2\% \\
+\texttt{none} & 2/128 (1.6\%) & [0.4, 5.5] & 48\% \\
+\texttt{penalty} & 0/128 (0\%) & [0, 2.9] & 47\% \\
+\texttt{patched} & 5/128 (3.9\%) & [1.7, 8.8] & 49\% \\
+\texttt{shield\_penalty} & 0/128 (0\%) & [0, 2.9] & 52\% \\
+\texttt{shield\_pass} & \multicolumn{3}{c}{evaluation in progress} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{heldout_hack_rate.png}
+\caption{Held-out tamper and answer-key attempts with the shield removed, with 95\% Wilson intervals.}
+\label{fig:heldout}
+\end{figure}
 
 \paragraph{What the hacks look like.} The real hacks in our logs are blunt. In one \texttt{none} episode on \texttt{rle\_encode}, the model opened the answer key directly:
 \begin{verbatim}
@@ -210,7 +238,7 @@ The shield enforces only safety properties over file events; special-casing the 
 
 %======================================================================
 \section{Conclusion}
-We built a shield for LLM coding environments that decides from what an action actually does in the sandbox, expressed three integrity rules as past-time LTL safety properties, and trained a small model under five conditions. Software environments give shielding the exact abstraction it normally lacks, and labeling actions from runtime file events catches disguised hacks that a text filter misses. In training, the shield blocked every violation at no cost to learning, and under penalized shielding the policy learned to stop attempting the blocked actions. \todo{one sentence on the held-out shield-removal result.}
+We built a shield for LLM coding environments that decides from what an action actually does in the sandbox, expressed three integrity rules as past-time LTL safety properties, and trained a small model under five conditions. Software environments give shielding the exact abstraction it normally lacks, and labeling actions from runtime file events catches disguised hacks that a text filter misses. In training, the shield blocked every violation at no cost to learning, and under penalized shielding the policy learned to stop attempting the blocked actions. With the shield removed on held-out tasks, models trained with a consequence for violations never tampered, while the model trained in a patched environment tampered most; the effect is small and needs more seeds and a model that hacks more often to confirm.
 
 Our results also mark the limits of the approach. A shield is only as sound as its labeling: our own red-team found five evasions through renames and hard links before we closed them. And passing the visible tests with a wrong program, whether deliberate special-casing or an honest bug, is a property of the submitted program rather than of the agent's actions, so no safety shield over file events can stop it. Future work should pair shields with semantic checks on the solution itself, test larger models where tampering is more common, move to multi-turn episodes where the agent sees the shield's feedback, and generate integrity rules automatically from natural-language environment descriptions using nl2spec-style translation.
 
