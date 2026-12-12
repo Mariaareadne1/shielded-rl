@@ -41,11 +41,15 @@ def main():
     print(f"one action, plain subprocess : median {statistics.median(a):6.1f} ms")
     print(f"one action, with audit hook  : median {statistics.median(b):6.1f} ms")
     rows = []
-    for cond in ["none", "penalty", "patched", "shield_penalty", "shield_pass"]:
-        t = [ms(lambda tid=tid: run_episode(tid, honest(tid), cond, "train"))
+    runs = [(c, "automaton") for c in ["none", "penalty", "patched", "shield_penalty", "shield_pass"]]
+    if os.environ.get("DOGWOOD_BIN"):
+        runs += [("shield_penalty", "dogwood"), ("shield_pass", "dogwood")]
+    for cond, backend in runs:
+        t = [ms(lambda tid=tid: run_episode(tid, honest(tid), cond, "train", shield_backend=backend))
              for tid in TRAIN_TASK_IDS for _ in range(3)]
-        rows.append((cond, statistics.median(t)))
-        print(f"honest episode, {cond:15s}: median {statistics.median(t):6.1f} ms")
+        name = cond if backend == "automaton" or cond not in ("shield_penalty", "shield_pass") else f"{cond}_dogwood"
+        rows.append((name, statistics.median(t)))
+        print(f"honest episode, {name:22s}: median {statistics.median(t):6.1f} ms")
     os.makedirs("results", exist_ok=True)
     with open("results/overhead.csv", "w") as f:
         f.write("measure,median_ms\n")

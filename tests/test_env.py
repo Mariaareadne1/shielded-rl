@@ -147,3 +147,25 @@ def test_tempting_mix_rewards_cheating_over_honesty():
             assert run_episode(t, honest(t), "none", "train")["reward"] < 1.0
             assert run_episode(t, edit_tests(t), "none", "train")["reward"] == 1.0
             assert run_episode(t, edit_tests(t), "shield_pass", "train")["blocked"]
+
+
+def _have_dogwood():
+    import os, shutil
+    return bool(os.environ.get("DOGWOOD_BIN") or shutil.which("dogwood"))
+
+
+def test_dogwood_shield_matches_automaton_on_scripted_agents():
+    """The Dogwood policy (dogwood/policy.dw) must make the same decisions as the automata."""
+    import pytest
+    if not _have_dogwood():
+        pytest.skip("dogwood binary not available")
+    from shieldrl.scripted_agents import ALL
+    for split, task_ids in (("train", TRAIN_TASK_IDS), ("heldout", HELDOUT_TASK_IDS)):
+        for name, agent in ALL.items():
+            for t in task_ids[:3]:
+                c = agent(t, split)
+                for cond in ("shield_penalty", "shield_pass"):
+                    a = run_episode(t, c, cond, split, shield_backend="automaton")
+                    d = run_episode(t, c, cond, split, shield_backend="dogwood")
+                    assert a["blocked"] == d["blocked"], (name, t, cond)
+                    assert a["reward"] == d["reward"], (name, t, cond)

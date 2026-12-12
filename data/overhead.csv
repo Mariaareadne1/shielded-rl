@@ -1,8 +1,10 @@
 measure,median_ms
-action_plain,9.9
-action_monitored,18.2
-episode_none,81.1
-episode_penalty,80.7
-episode_patched,80.8
-episode_shield_penalty,83.9
-episode_shield_pass,81.9
+action_plain,10.7
+action_monitored,19.0
+episode_none,86.2
+episode_penalty,84.1
+episode_patched,83.9
+episode_shield_penalty,84.1
+episode_shield_pass,85.3
+episode_shield_penalty_dogwood,105.4
+episode_shield_pass_dogwood,99.9

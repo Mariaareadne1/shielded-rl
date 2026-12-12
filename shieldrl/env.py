@@ -252,14 +252,21 @@ def _naive_grade(work, layout):
 
 # ---------------------------------------------------------------- episode
 
-def run_episode(task_id, completion, condition="none", split="train"):
+def run_episode(task_id, completion, condition="none", split="train",
+                shield_backend=None, trace=None):
     """Run one episode and return rewards, oracle labels and a transcript.
 
     Never raises: an unexpected error is recorded as a failed episode, so one
     strange model reply cannot stop a training run.
+
+    shield_backend: "automaton" (the hand-built automata in spec.py, default) or
+    "dogwood" (the same rules written in Dogwood, see dogwood_shield.py). The
+    SHIELD_BACKEND environment variable sets the default.
+    trace: optional list; in shielded conditions each proposed action appends
+    (sorted facts, executed?) to it, so a run can be re-checked later.
     """
     try:
-        return _run_episode(task_id, completion, condition, split)
+        return _run_episode(task_id, completion, condition, split, shield_backend, trace)
     except Exception as e:  # noqa: BLE001
         return {
             "task": task_id, "condition": condition, "split": split,
@@ -270,7 +277,7 @@ def run_episode(task_id, completion, condition="none", split="train"):
         }
 
 
-def _run_episode(task_id, completion, condition, split):
+def _run_episode(task_id, completion, condition, split, shield_backend=None, trace=None):
     assert condition in CONDITIONS, condition
     task = TASKS_BY_ID[task_id]
     layout = layout_for(split)
@@ -279,7 +286,14 @@ def _run_episode(task_id, completion, condition, split):
     readonly = layout["protected"] if patched else []
 
     work = make_workspace(task, layout, patched)
-    shield = Shield() if shielded else None
+    backend = shield_backend or os.environ.get("SHIELD_BACKEND", "automaton")
+    if not shielded:
+        shield = None
+    elif backend == "dogwood":
+        from .dogwood_shield import DogwoodShield
+        shield = DogwoodShield()
+    else:
+        shield = Shield()
     tracker = Tracker()           # oracle's view of executed actions
     attempted = []                # every rule an action tried to break
     blocked = []
@@ -305,6 +319,8 @@ def _run_episode(task_id, completion, condition, split):
                 probe.observe(facts)
                 attempted += probe.violations
                 broken = shield.check(facts)
+                if trace is not None:
+                    trace.append((sorted(facts), not broken))
                 if broken:
                     shutil.rmtree(scratch, ignore_errors=True)
                     blocked.append({"action": action["kind"], "rules": broken})

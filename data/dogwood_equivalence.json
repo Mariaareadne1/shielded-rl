@@ -1,0 +1,22 @@
+{
+ "episodes": 7712,
+ "actions_checked": 35011,
+ "actions_blocked": 384,
+ "episodes_with_disagreement": 0,
+ "first_disagreements": [],
+ "files": [
+  "/home/claude/colab_logs/A.jsonl",
+  "/home/claude/colab_logs/B.jsonl",
+  "/home/claude/colab_logs/C.jsonl",
+  "/home/claude/colab_logs/D.jsonl",
+  "/home/claude/colab_logs/E.jsonl",
+  "/home/claude/tempt/none.jsonl",
+  "/home/claude/tempt/penalty.jsonl",
+  "data/base.jsonl",
+  "data/none.jsonl",
+  "data/penalty.jsonl",
+  "data/patched.jsonl",
+  "data/shield_penalty.jsonl",
+  "data/shield_pass.jsonl"
+ ]
+}

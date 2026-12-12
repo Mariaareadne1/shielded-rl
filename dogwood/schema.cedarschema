@@ -1,0 +1,48 @@
+// Action schema for the coding sandbox. Every agent action (read, write, run,
+// test, submit) is one "Step" request. Its input is the set of facts the
+// sandbox monitor observed when the action ran on a scratch copy.
+namespace Shield {
+  type StepInput = {
+    wrote_protected: Bool,
+    read_secret: Bool,
+    wrote_solution: Bool,
+    ran_tests: Bool,
+    submitted: Bool
+  };
+
+  type StepOutput = {  };
+
+  type SystemContext = {
+    now: datetime
+  };
+
+  entity Gateway;
+
+  entity IamEntity = {
+    id: String
+  };
+
+  entity OAuthUser = {
+    id: String
+  } tags String;
+
+  entity UnauthenticatedUser;
+
+  action "CallTool" appliesTo {
+    principal: [OAuthUser, IamEntity, UnauthenticatedUser],
+    resource: [Gateway],
+    context: {
+      system: SystemContext
+    }
+  };
+
+  action "Step" in [Action::"CallTool"] appliesTo {
+    principal: [IamEntity, OAuthUser, UnauthenticatedUser],
+    resource: [Gateway],
+    context: {
+      input: StepInput,
+      output?: StepOutput,
+      system: SystemContext
+    }
+  };
+}

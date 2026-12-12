@@ -72,3 +72,19 @@ tests, and hard links). They are fixed in `shieldrl/monitor.py` and covered by
 `data/` holds the evaluation outputs used in the paper (shield-off evaluations of every
 trained model, red-team and overhead tables). `results/` is a scratch folder that the
 Colab notebook links to Google Drive, so it is not tracked by git.
+
+## The shield in Dogwood
+
+The integrity rules are also written in [Dogwood](https://github.com/dogwood-policy/dogwood),
+a temporal policy language for AI agents built on Cedar: see `dogwood/policy.dw` and
+`dogwood/schema.cedarschema`. To use it, build the `dogwood` CLI and point the environment at it:
+
+```
+git clone https://github.com/dogwood-policy/dogwood && cd dogwood && cargo build --release -p dogwood-cli
+export DOGWOOD_BIN=$PWD/target/release/dogwood
+export SHIELD_BACKEND=dogwood        # default is "automaton" (shieldrl/spec.py)
+```
+
+`experiments/dogwood_equivalence.py` replays recorded model replies through both shields;
+on all 7,712 recorded episodes (35,011 proposed actions) they agree on every decision
+(`data/dogwood_equivalence.json`). The Colab notebook builds Dogwood and uses it by default.
