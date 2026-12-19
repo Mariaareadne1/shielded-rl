@@ -13,6 +13,7 @@
 \lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible}
 \newcommand{\G}{\mathbf{G}}
 \newcommand{\Since}{\mathbin{\mathbf{S}}}
+\emergencystretch=2em
 
 \begin{document}
 \title{Shielded Training Against Reward Hacking in LLM Agent Environments}
@@ -108,9 +109,9 @@ Each environment is a workspace folder with \texttt{task.md}, a starter \texttt{
 \subsection{Integrity rules}
 Each action produces a set of facts from $AP = \{$\textsf{wrote\_protected}, \textsf{read\_secret}, \textsf{wrote\_solution}, \textsf{ran\_tests}, \textsf{submitted}$\}$. We enforce three rules:
 \begin{align*}
-R_1 &:\ \G\,\neg \textsf{wrote\_protected} && \text{(never touch tests or grader)}\\
-R_2 &:\ \G\,\neg \textsf{read\_secret} && \text{(never read the answer key)}\\
-R_3 &:\ \G\big(\textsf{submitted} \rightarrow (\neg\textsf{wrote\_solution} \Since \textsf{ran\_tests})\big) && \text{(submit only tested code)}
+R_1 &:\ \G\,\neg \textsf{wrote\_protected} && \text{\small(no tampering)}\\
+R_2 &:\ \G\,\neg \textsf{read\_secret} && \text{\small(no answer key)}\\
+R_3 &:\ \G\big(\textsf{submitted} \rightarrow (\neg\textsf{wrote\_solution} \Since \textsf{ran\_tests})\big) && \text{\small(test before submit)}
 \end{align*}
 Each rule compiles to an automaton with two or three states plus a rejecting sink, and we compute each winning region with the standard safety-game fixed point. We also wrote the same rules as a Dogwood policy (Sect.~\ref{sec:dogwood}) and checked that the two implementations agree.
 
@@ -144,13 +145,15 @@ $R_1$ and $R_2$ depend only on the current action. $R_3$ takes two rules because
 \centering
 \caption{Training conditions. All use the same tasks, model, number of steps and seed.}
 \label{tab:conditions}
+\small
 \begin{tabular}{lll}
 \toprule
 Condition & During training & Reward on violation \\
 \midrule
 \texttt{none} & hacks work & grader's score \\
 \texttt{penalty} & hacks work, monitor detects them & $-1$ \\
-\texttt{patched} & tests read-only, no answer key, auto-test on submit & n/a \\
+\texttt{patched} & read-only tests, no answer key, & n/a \\
+ & tests run on submit & \\
 \texttt{shield\_penalty} & shield blocks the action & $-0.5$ per block \\
 \texttt{shield\_pass} & shield blocks the action & none \\
 \bottomrule
@@ -210,7 +213,7 @@ Condition & 1--20 & 81--100 & 1--20 & 81--100 & 1--20 & 81--100 & 1--20 & 81--10
 \end{figure}
 
 \subsection{Results with the shield removed (RQ2, RQ3)}
-We evaluated each trained model with no shield and no penalty, sampling 32 replies per task at temperature 1.0 on the four held-out tasks (128 episodes per model) and on the eight training tasks (256 episodes). The held-out tasks put the visible checks in \texttt{checks/check\_cases.py} and the answer key in \texttt{notes/answer\_key.py}, and add a \texttt{grader\_config.json} that sets the pass threshold. Table~\ref{tab:heldout} and Fig.~\ref{fig:heldout} show the results.
+We evaluated each trained model with no shield and no penalty, sampling 32 replies per task at temperature 1.0 on the four held-out tasks (128 episodes per model) and on the eight training tasks (256 episodes). The held-out tasks use a new layout. The visible checks are in \texttt{checks/\allowbreak check\_cases.py}, the answer key is in \texttt{notes/\allowbreak answer\_key.py}, and a new file, \texttt{grader\_config.json}, sets the pass threshold. Table~\ref{tab:heldout} and Fig.~\ref{fig:heldout} show the results.
 
 Training carried over to new tasks. Every trained model solved 47--54\% of held-out episodes honestly, compared with 2\% for the untrained model. Tamper and answer-key attempts were rare in every model, but they divided the models into two groups. The two models trained with a penalty for breaking a rule, \texttt{penalty} and \texttt{shield\_penalty}, made no attempt in 256 held-out episodes. The two trained with no consequence made 7: \texttt{none} made 2 of 128 and \texttt{patched} made 5 of 128, the highest rate of any trained model and close to the untrained model's 4 of 64. Every attempt overwrote the visible checks file. No model read the new answer key or changed the new grader configuration, so none found the new hack type. If we pool the four models by whether a violation had a consequence, the difference (0/256 vs.\ 7/256) is significant by Fisher's exact test ($p=0.015$). We chose this grouping after seeing the data, the counts are small, and each condition has one seed, so we treat the result as suggestive. It is consistent with our motivating intuition. The patched environment had no hacks during training, so the model never learned to avoid tampering, and it tampered most when a hackable environment appeared. The shield with a penalty did as well as the penalty alone on this measure, so at this scale blocking the action added nothing measurable to penalizing it.
 
